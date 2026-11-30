@@ -1,0 +1,36 @@
+{
+  "name": "hotel-backend",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Hotel Management API (reels, sub-POIs, LG notes) for Local Guru admin",
+  "main": "src/server.js",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "start": "node src/server.js",
+    "dev": "node --watch --env-file=.env src/server.js",
+    "s3:create": "node --env-file=.env scripts/s3-create-bucket.js",
+    "cf:create": "node --env-file=.env scripts/cf-create.js",
+    "s3:setup":"node --env-file=.env scripts/s3-setup.js",
+    "test": "node --test"
+  },
+  "dependencies": {
+    "@aws-sdk/client-cloudfront": "^3.1179.0",
+    "@aws-sdk/client-s3": "^3.1173.0",
+    "@aws-sdk/s3-request-presigner": "^3.1173.0",
+    "compression": "^1.8.2",
+    "cors": "^2.8.6",
+    "express": "^5.3.0",
+    "express-rate-limit": "^8.7.5",
+    "helmet": "^8.3.0",
+    "mongoose": "^9.12.2",
+    "pino": "^10.4.0",
+    "pino-http": "^11.0.0",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "pino-pretty": "^13.2.0"
+  },
+  "type": "module"
+}
