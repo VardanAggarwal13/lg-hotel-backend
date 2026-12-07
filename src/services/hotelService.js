@@ -102,8 +102,11 @@ export async function save(hotelCode, payload, user) {
       $setOnInsert: { hotel_code: hotelCode, created_by: userId },
       $inc: { version: 1 },
     },
-    { upsert: true, new: true, runValidators: true, setDefaultsOnInsert: true, projection: { _id: 0 } },
+    // Only a first save (no version, or 0) may create the record. A page that loaded version N > 0
+    // is editing something that existed; if it is gone or changed, that is a conflict, not a re-create.
+    { upsert: !(payload.base_version > 0), new: true, runValidators: true, setDefaultsOnInsert: true, projection: { _id: 0 } },
   ).lean();
+    if (!doc) throw stale();
   } catch (e) {
     if (e.code === 11000) throw stale(); // guard didn't match an existing record, or two first-saves raced
     throw e;

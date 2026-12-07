@@ -11,6 +11,9 @@ const schema = z.object({
   // Every media URL returned by the API is built from this, so it must be a real http(s) URL.
   CLOUDFRONT_BASE_URL: z.string().url('must be a full URL like https://dxxxx.cloudfront.net'),
   PRESIGN_TTL: z.coerce.number().min(60).max(43200).default(3600),
+  // Tycho API endpoints that answer 200 for a valid login token and 401 otherwise.
+  // Writes are allowed when ANY of them accepts the token (production + staging share this backend).
+  AUTH_PROFILE_URLS: z.string().default('https://api.movodream.com/api/v1/admin/profile,https://api-stage.movodream.com/api/v1/admin/profile'),
 });
 
 const parsed = schema.safeParse(process.env);
@@ -25,4 +28,5 @@ export const env = {
   isProd: e.NODE_ENV === 'production',
   corsOrigins: e.CORS_ORIGINS.split(',').map((s) => s.trim()).filter(Boolean),
   cdnBase: e.CLOUDFRONT_BASE_URL.trim().replace(/\/+$/, ''),
+  authProfileUrls: e.AUTH_PROFILE_URLS.split(',').map((s) => s.trim()).filter(Boolean),
 };

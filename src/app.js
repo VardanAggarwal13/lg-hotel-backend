@@ -8,7 +8,6 @@ import { randomUUID } from 'node:crypto';
 import { env } from './config/env.js';
 import { logger } from './config/logger.js';
 import { dbReady } from './config/db.js';
-import { originGuard } from './middleware/originGuard.js';
 import { errorHandler, notFoundHandler } from './middleware/error.js';
 import hotelManagementRoutes from './routes/hotelManagement.js';
 
@@ -41,8 +40,7 @@ export function createApp() {
       windowMs: 60_000, limit: 300, standardHeaders: true, legacyHeaders: false,
       handler: (req, res) => res.status(429).json({ success: false, code: 'RATE_LIMITED', message: 'Too many requests. Please wait a few seconds and try again.', requestId: req.id }),
     }),
-    originGuard,
-    hotelManagementRoutes);
+    hotelManagementRoutes); // GET is open; every write route checks the login token (see routes)
 
   app.use(notFoundHandler);
   app.use(errorHandler);
