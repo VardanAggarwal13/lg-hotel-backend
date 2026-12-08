@@ -15,23 +15,47 @@ const MIN_PART = 16 * MB; // larger parts => fewer billed requests
 const MAX_PARTS = 9000; // S3 hard limit is 10,000
 const CACHE = 'public, max-age=2592000, immutable'; // 30 days; keys are uuid => never overwritten
 
-const IMAGE_EXT = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp' };
-const EXT = {
-  reel: { 'video/mp4': 'mp4', 'video/quicktime': 'mov', 'video/webm': 'webm', 'video/x-m4v': 'm4v' },
-  photo: IMAGE_EXT, // sub-POI photos
-  experience: IMAGE_EXT,
-  dining: IMAGE_EXT,
-  banquet: IMAGE_EXT,
+// Reels: ANY video/* type is accepted (mp4, mov, webm, mkv, avi, 3gp, ...).
+// Whether a given file PLAYS depends on its codec and the player, not on this upload step.
+const VIDEO_EXT = {
+  'video/mp4': 'mp4', 'video/quicktime': 'mov', 'video/webm': 'webm', 'video/x-m4v': 'm4v',
+  'video/x-matroska': 'mkv', 'video/x-msvideo': 'avi', 'video/avi': 'avi', 'video/x-ms-wmv': 'wmv', 'video/x-flv': 'flv',
+  'video/3gpp': '3gp', 'video/3gpp2': '3g2', 'video/mpeg': 'mpg', 'video/ogg': 'ogv', 'video/mp2t': 'ts',
 };
+
+// Images: ANY image/* type is accepted (jpg, png, webp, avif, gif, heic, svg, ...).
+// Common types get their usual extension; others use their subtype as the extension.
+const IMAGE_EXT = {
+  'image/jpeg': 'jpg', 'image/jpg': 'jpg', 'image/pjpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp',
+  'image/avif': 'avif', 'image/gif': 'gif', 'image/heic': 'heic', 'image/heif': 'heif',
+  'image/bmp': 'bmp', 'image/tiff': 'tiff', 'image/svg+xml': 'svg', 'image/x-icon': 'ico', 'image/vnd.microsoft.icon': 'ico',
+};
+/** Returns { type, ext } for any `<family>/*` content type (family: image | video), else null. */
+function mediaInfo(family, contentType, known) {
+  const type = String(contentType || '').toLowerCase().split(';')[0].trim();
+  if (!new RegExp(`^${family}/[a-z0-9][a-z0-9.+-]*$`).test(type)) return null;
+  const ext = known[type] || type.slice(family.length + 1).replace(/^x-/, '').replace(/[^a-z0-9]/g, '').slice(0, 10) || 'bin';
+  return { type, ext };
+}
+function resolveType(kind, contentType) {
+  return kind === 'reel'
+    ? mediaInfo('video', contentType, VIDEO_EXT)
+    : mediaInfo('image', contentType, IMAGE_EXT);
+}
 const FOLDER = { reel: 'reels', photo: 'sub-pois', experience: 'experiences', dining: 'dining', banquet: 'banquets' };
 
 export function assertOwnKey(key, hotelCode) {
   if (!key.startsWith(hotelPrefix(hotelCode)) || key.includes('..')) throw badRequest('Key does not belong to this hotel');
 }
 
-export async function initUpload(hotelCode, { kind, contentType, size }) {
-  const ext = EXT[kind][contentType];
-  if (!ext) throw badRequest(`Unsupported ${kind} type "${contentType}"`, { allowed: Object.keys(EXT[kind]) });
+export async function initUpload(hotelCode, { kind, contentType: requestedType, size }) {
+  const resolved = resolveType(kind, requestedType);
+  if (!resolved) {
+    throw badRequest(kind === 'reel'
+      ? `Only video files can be uploaded as reels (got "${requestedType}")`
+      : `Only image files can be uploaded here (got "${requestedType}")`);
+  }
+  const { type: contentType, ext } = resolved;
 
   const key = `${hotelPrefix(hotelCode)}${FOLDER[kind]}/${randomUUID()}.${ext}`;
   const common = { bucket: env.S3_BUCKET, contentType, url: toUrl(key) };

@@ -10,9 +10,11 @@ import { unauthorized, AppError } from '../utils/errors.js';
  * Both the production and staging APIs are asked, because staging and production
  * admin sites share this one backend. Reading hotel data needs no token.
  */
-const CACHE_TTL_MS = 60_000;
+const CACHE_TTL_MS = 60_000; // a token that was accepted stays trusted this long
+const REJECT_TTL_MS = 15_000; // a token that was refused is not re-checked this long
 const CACHE_MAX = 500;
-const cache = new Map(); // sha256(token) -> { until, user }
+const cache = new Map(); // sha256(token) -> { until, user } (user = null means "refused")
+const inflight = new Map(); // sha256(token) -> Promise: simultaneous requests share ONE check
 
 const sha = (s) => createHash('sha256').update(s).digest('hex');
 
@@ -50,23 +52,46 @@ export async function requireToken(req, _res, next) {
 
     const key = sha(token);
     const hit = cache.get(key);
-    if (hit && hit.until > Date.now()) { req.user = hit.user; return next(); }
-
-    const results = await Promise.all(env.authProfileUrls.map((u) => askTycho(u, token)));
-    if (results.includes('ok')) {
-      const user = { id: String(claims.sub || claims.email || 'unknown'), role: claims.role || '' };
-      if (cache.size >= CACHE_MAX) cache.delete(cache.keys().next().value);
-      cache.set(key, { until: Date.now() + CACHE_TTL_MS, user });
-      req.user = user;
+    if (hit && hit.until > Date.now()) {
+      if (!hit.user) throw unauthorized('The login token is not valid or has expired. Please log in again.');
+      req.user = hit.user;
       return next();
     }
-    if (results.includes('err')) {
+
+    // A big upload fires several calls at once: let them share a single check.
+    let check = inflight.get(key);
+    if (!check) {
+      check = verify(key, token, claims).finally(() => inflight.delete(key));
+      inflight.set(key, check);
+    }
+    const outcome = await check;
+    if (outcome === 'unavailable') {
       throw new AppError(503, 'Login could not be checked right now. Please try again in a moment.', 'AUTH_UNAVAILABLE');
     }
-    throw unauthorized('The login token is not valid or has expired. Please log in again.');
+    if (!outcome) throw unauthorized('The login token is not valid or has expired. Please log in again.');
+    req.user = outcome;
+    return next();
   } catch (e) {
     next(e);
   }
 }
 
-export const _clearTokenCache = () => cache.clear(); // tests only
+/** Asks the auth APIs once. Returns the user, null (refused) or 'unavailable' (could not be checked). */
+async function verify(key, token, claims) {
+  const results = await Promise.all(env.authProfileUrls.map((u) => askTycho(u, token)));
+  if (results.includes('ok')) {
+    const user = { id: String(claims.sub || claims.email || 'unknown'), role: claims.role || '' };
+    remember(key, user, CACHE_TTL_MS);
+    return user;
+  }
+  if (results.includes('err')) return 'unavailable'; // outages are never remembered
+  remember(key, null, REJECT_TTL_MS);
+  return null;
+}
+
+function remember(key, user, ttl) {
+  if (cache.size >= CACHE_MAX) cache.delete(cache.keys().next().value);
+  cache.set(key, { until: Date.now() + ttl, user });
+}
+
+export const _clearTokenCache = () => { cache.clear(); inflight.clear(); }; // tests only

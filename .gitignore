@@ -1,3 +1,7 @@
 node_modules
 .env
 *.log
+
+# Documentation: kept locally for sharing, not pushed
+docs/
+*.md
