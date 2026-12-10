@@ -26,15 +26,19 @@ const withUrl = (list) => (list || []).map((x) => ({ ...x, url: toUrl(x.media_pa
  */
 function present(doc) {
   const hm = doc.hotel_management || {};
+  // Key order mirrors the save payload: hotel_code, hotel_name, city_code, city_name, status, hotel_management, …
+  // Records saved before "status" existed were all final saves, so they read as completed.
+  const { hotel_code, hotel_name, city_code, city_name, status, hotel_management: _hm, ...rest } = doc;
   return {
-    ...doc,
+    hotel_code, hotel_name, city_code, city_name,
+    status: status ?? 'completed',
     hotel_management: {
       lg_insights: hm.lg_insights ?? '',
       reels: withUrl(hm.reels),
       experiences_activities: withUrl(hm.experiences_activities),
       dining_options: withUrl(hm.dining_options),
       dining_insights: hm.dining_insights ?? '',
-      banquets_conferences: withUrl(hm.banquets_conferences),
+      banquets_conferences: withUrl(hm.banquets_conferences).map((b) => ({ ...b, features: b.features ?? [] })),
       overall_safety: hm.overall_safety ?? null,
       safety_insights: hm.safety_insights ?? '',
       sub_pois: (hm.sub_pois || []).map((p) => ({
@@ -42,6 +46,7 @@ function present(doc) {
         photo_list: (p.photo_list || []).map((ph) => ({ ...ph, url: toUrl(ph.url) })),
       })),
     },
+    ...rest,
   };
 }
 
@@ -98,7 +103,7 @@ export async function save(hotelCode, payload, user) {
     doc = await HotelManagement.findOneAndUpdate(
     { hotel_code: hotelCode, ...guard },
     {
-      $set: { hotel_name: payload.hotel_name, city_code: payload.city_code, city_name: payload.city_name, hotel_management: hm, updated_by: userId },
+      $set: { hotel_name: payload.hotel_name, city_code: payload.city_code, city_name: payload.city_name, status: payload.status, hotel_management: hm, updated_by: userId },
       $setOnInsert: { hotel_code: hotelCode, created_by: userId },
       $inc: { version: 1 },
     },

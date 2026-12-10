@@ -28,8 +28,14 @@ const experienceSchema = new mongoose.Schema({ ...imageFields }, { _id: false })
 const diningSchema = new mongoose.Schema({
   ...imageFields, dining_type: { type: String, default: '', maxlength: 60 },
 }, { _id: false });
+const featureSchema = new mongoose.Schema({
+  icon: { type: String, default: '', maxlength: 40 },
+  title: { type: String, default: '', maxlength: 60 },
+  label: { type: String, default: '', maxlength: 100 },
+}, { _id: false });
 const banquetSchema = new mongoose.Schema({
   ...imageFields, banquet_type: { type: String, default: '', maxlength: 60 },
+  features: { type: [featureSchema], default: [] },
 }, { _id: false });
 
 const subPoiSchema = new mongoose.Schema({
@@ -47,6 +53,7 @@ const schema = new mongoose.Schema({
   hotel_name: { type: String, default: '', trim: true },
   city_code: { type: String, default: '', index: true },
   city_name: { type: String, default: '' },
+  status: { type: String, enum: ['draft', 'completed'], default: 'completed' },
   hotel_management: {
     // Same order as the Hotel Management page.
     lg_insights: { type: String, default: '', maxlength: 5000 },
