@@ -19,7 +19,7 @@ export function createApp() {
   app.use(pinoHttp({
     logger,
     genReqId: (req) => req.headers['x-request-id'] || randomUUID(),
-    autoLogging: { ignore: (req) => req.url === '/health' },
+    autoLogging: false, // no per-request 'request completed' lines; errors and startup are still logged
   }));
   app.use(helmet());
   app.use(cors({

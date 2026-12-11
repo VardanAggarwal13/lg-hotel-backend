@@ -4,6 +4,8 @@ import { HOTEL_CODE_RE } from '../utils/mediaKeys.js';
 export const codeParam = z.object({ hotelCode: z.string().regex(HOTEL_CODE_RE, 'Invalid hotel code') });
 
 const str = (max) => z.string().max(max).default('');
+// Free long-text notes have no character limit (the request body size limit still applies).
+const longText = z.string().default('');
 
 const reel = z.object({
   uid: z.string().min(1).max(100),
@@ -30,6 +32,10 @@ const banquetFeature = z.object({ icon: str(40), title: z.string().trim().max(60
   .strip()
   .refine((f) => f.title || f.label, { message: 'Feature needs a heading or a value' });
 const banquet = z.object({ ...imageBase, banquet_type: str(60), features: z.array(banquetFeature).max(20).default([]) }).strip();
+
+// Kitchen opening / closing time as 24h "HH:MM" (either may be left empty).
+const clock = z.string().regex(/^$|^([01]\d|2[0-3]):[0-5]\d$/, 'Use a time like 07:30').default('');
+const kitchenHours = z.object({ opening: clock, closing: clock }).strip().default({ opening: '', closing: '' });
 
 const photo = z.object({
   url: z.string().min(1, 'Photo is not uploaded yet'),
@@ -58,14 +64,17 @@ export const savePayload = z.object({
   base_version: z.number().int().min(0).optional(),
   hotel_management: z.object({
     // Same order as the Hotel Management page.
-    lg_insights: str(5000),
+    lg_insights: longText,
     reels: z.array(reel).max(100).default([]),
     experiences_activities: z.array(experience).max(500).default([]),
     dining_options: z.array(diningOption).max(500).default([]),
-    dining_insights: str(5000),
+    dining_insights: longText,
+    kitchen_hours: kitchenHours,
+    in_room_menu_intelligence: longText,
     banquets_conferences: z.array(banquet).max(500).default([]),
     overall_safety: z.number().min(0, 'Overall safety cannot be negative').nullable().default(null),
-    safety_insights: str(5000),
+    safety_insights: longText,
+    vibe_noise_intelligence: z.number().min(1, 'Vibe & Noise Intelligence must be between 1 and 10').max(10, 'Vibe & Noise Intelligence must be between 1 and 10').nullable().default(null),
     sub_pois: z.array(subPoi).max(200).default([]),
   }),
 }).strip();

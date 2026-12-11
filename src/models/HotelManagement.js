@@ -56,14 +56,20 @@ const schema = new mongoose.Schema({
   status: { type: String, enum: ['draft', 'completed'], default: 'completed' },
   hotel_management: {
     // Same order as the Hotel Management page.
-    lg_insights: { type: String, default: '', maxlength: 5000 },
+    lg_insights: { type: String, default: '' },
     reels: { type: [reelSchema], default: [] },
     experiences_activities: { type: [experienceSchema], default: [] },
     dining_options: { type: [diningSchema], default: [] },
-    dining_insights: { type: String, default: '', maxlength: 5000 },
+    dining_insights: { type: String, default: '' },
+    kitchen_hours: {
+      opening: { type: String, default: '' },
+      closing: { type: String, default: '' },
+    },
+    in_room_menu_intelligence: { type: String, default: '' },
     banquets_conferences: { type: [banquetSchema], default: [] },
     overall_safety: { type: Number, default: null, min: 0 },
-    safety_insights: { type: String, default: '', maxlength: 5000 },
+    safety_insights: { type: String, default: '' },
+    vibe_noise_intelligence: { type: Number, default: null, min: 1, max: 10 },
     sub_pois: { type: [subPoiSchema], default: [] },
   },
   version: { type: Number, default: 0 },

@@ -38,9 +38,12 @@ function present(doc) {
       experiences_activities: withUrl(hm.experiences_activities),
       dining_options: withUrl(hm.dining_options),
       dining_insights: hm.dining_insights ?? '',
+      kitchen_hours: { opening: hm.kitchen_hours?.opening ?? '', closing: hm.kitchen_hours?.closing ?? '' },
+      in_room_menu_intelligence: hm.in_room_menu_intelligence ?? '',
       banquets_conferences: withUrl(hm.banquets_conferences).map((b) => ({ ...b, features: b.features ?? [] })),
       overall_safety: hm.overall_safety ?? null,
       safety_insights: hm.safety_insights ?? '',
+      vibe_noise_intelligence: hm.vibe_noise_intelligence ?? null,
       sub_pois: (hm.sub_pois || []).map((p) => ({
         ...p,
         photo_list: (p.photo_list || []).map((ph) => ({ ...ph, url: toUrl(ph.url) })),
